@@ -1,0 +1,1112 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ระบบตรวจสอบเข้าออก</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/dist/face-api.js"></script>
+<style>
+:root{
+  --bg:#f4f6f8; --surface:#ffffff; --surface-2:#eef1f4; --text:#15202b; --muted:#5b6876; --border:#dde3e9;
+  --accent:#0f766e; --accent-ink:#ffffff; --in:#15803d; --in-bg:#dcfce7; --out:#1d4ed8; --out-bg:#dbeafe;
+  --warn:#b45309; --warn-bg:#fef3c7; --danger:#b91c1c; --danger-bg:#fee2e2; --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
+  --s1:#2a78d6; --s2:#eb6834; --none:#c3c2b7; --grid:#e1e0d9; --baseline:#c3c2b7;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1419; --surface:#151d24; --surface-2:#1c262f; --text:#e6edf3; --muted:#93a1ae; --border:#2a3640;
+    --accent:#2dd4bf; --accent-ink:#04201d; --in:#4ade80; --in-bg:#12301e; --out:#60a5fa; --out-bg:#142844;
+    --warn:#fbbf24; --warn-bg:#3a2a0b; --danger:#f87171; --danger-bg:#3b1414; --shadow:none;
+    --s1:#3987e5; --s2:#d95926; --none:#3a4752; --grid:#25313b; --baseline:#3a4752;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1419; --surface:#151d24; --surface-2:#1c262f; --text:#e6edf3; --muted:#93a1ae; --border:#2a3640;
+  --accent:#2dd4bf; --accent-ink:#04201d; --in:#4ade80; --in-bg:#12301e; --out:#60a5fa; --out-bg:#142844;
+  --warn:#fbbf24; --warn-bg:#3a2a0b; --danger:#f87171; --danger-bg:#3b1414; --shadow:none;
+  --s1:#3987e5; --s2:#d95926; --none:#3a4752; --grid:#25313b; --baseline:#3a4752;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:"IBM Plex Sans Thai",system-ui,sans-serif;font-size:15px;line-height:1.5}
+button,input,select{font:inherit;color:inherit}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:12px 20px;background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:5}
+header h1{font-size:18px;margin:0;font-weight:700}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:13px;background:var(--surface-2);color:var(--muted)}
+.chip .dot{width:8px;height:8px;border-radius:50%;background:var(--warn)}
+.chip.ready .dot{background:var(--in)}
+.chip.err .dot{background:var(--danger)}
+#clock{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--muted)}
+nav{display:flex;gap:4px;padding:8px 20px 0;background:var(--surface);border-bottom:1px solid var(--border);overflow-x:auto}
+nav button{border:0;background:none;padding:8px 14px;border-bottom:2px solid transparent;cursor:pointer;color:var(--muted);white-space:nowrap}
+nav button.active{color:var(--text);border-color:var(--accent);font-weight:600}
+main{padding:20px;max-width:1500px;margin:0 auto}
+section[data-tab]{display:none}
+section[data-tab].active{display:block}
+.btn{border:1px solid var(--border);background:var(--surface);padding:7px 14px;border-radius:8px;cursor:pointer}
+.btn:hover{background:var(--surface-2)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn.danger{color:var(--danger)}
+.btn.sm{padding:3px 9px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow)}
+.card h2{font-size:15px;margin:0;padding:12px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.card h2 .count{margin-left:auto;color:var(--muted);font-weight:500}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.stat{padding:14px 16px}
+.stat .k{color:var(--muted);font-size:13px}
+.stat .v{font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}
+.monitor{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.cams{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:12px}
+.cam{overflow:hidden}
+.cam .bar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.cam .bar b{font-weight:600}
+.cam .bar .sp{flex:1}
+.cam .view{position:relative;background:#000;aspect-ratio:16/9}
+.cam video,.cam canvas{position:absolute;inset:0;width:100%;height:100%}
+.cam video{object-fit:fill}
+.cam .meta{padding:6px 12px;font-size:12px;color:var(--muted);display:flex;gap:12px}
+.cam .errmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;padding:20px;text-align:center}
+.empty{padding:36px 20px;text-align:center;color:var(--muted)}
+.empty ol{text-align:left;display:inline-block;margin:8px 0 0}
+.side{display:flex;flex-direction:column;gap:16px}
+.list{max-height:420px;overflow:auto}
+.row{display:flex;gap:10px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--border)}
+.row:last-child{border-bottom:0}
+.row img{width:40px;height:40px;border-radius:8px;object-fit:cover;background:var(--surface-2);flex:none}
+.row .t{flex:1;min-width:0}
+.row .t div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .s{font-size:12px;color:var(--muted)}
+.badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.b-in{background:var(--in-bg);color:var(--in)}
+.b-out{background:var(--out-bg);color:var(--out)}
+.b-warn{background:var(--warn-bg);color:var(--warn)}
+.b-danger{background:var(--danger-bg);color:var(--danger)}
+.b-muted{background:var(--surface-2);color:var(--muted)}
+.tablewrap{overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--border);vertical-align:middle;white-space:nowrap}
+th{color:var(--muted);font-weight:600;font-size:13px;background:var(--surface-2);position:sticky;top:0}
+td img{width:44px;height:44px;border-radius:6px;object-fit:cover;display:block}
+td.num{font-variant-numeric:tabular-nums}
+.filters{display:flex;gap:10px;flex-wrap:wrap;align-items:end;padding:14px 16px;border-bottom:1px solid var(--border)}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+input[type=text],input[type=date],input[type=number],select{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 10px;min-width:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.form{display:grid;gap:12px;padding:16px}
+.form .f input,.form .f select{width:100%}
+.hint{font-size:12px;color:var(--muted)}
+dialog{border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text);padding:0;width:min(760px,calc(100vw - 32px));max-height:calc(100vh - 32px)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog .hd{padding:14px 18px;border-bottom:1px solid var(--border);font-weight:700;display:flex;align-items:center}
+dialog .hd .x{margin-left:auto}
+dialog .bd{padding:16px 18px;display:grid;gap:14px}
+dialog .ft{padding:12px 18px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end}
+.reg{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.regcam{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:4/3}
+.regcam video{width:100%;height:100%;object-fit:cover}
+.samples{display:flex;gap:8px;flex-wrap:wrap}
+.sample{position:relative}
+.sample img{width:72px;height:72px;border-radius:8px;object-fit:cover;display:block}
+.sample button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;border:0;background:var(--danger);color:#fff;cursor:pointer;line-height:1}
+#toasts{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:50;max-width:calc(100vw - 32px)}
+.toast{background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:10px;padding:10px 14px;box-shadow:0 6px 20px rgba(0,0,0,.15);min-width:240px}
+.toast.warn{border-left-color:var(--warn)}
+.toast.danger{border-left-color:var(--danger)}
+.toast.ok{border-left-color:var(--in)}
+/* dashboard */
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.stat .sub{font-size:12px;color:var(--muted)}
+.dash2{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;margin-bottom:16px}
+.dash3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.viz{padding:12px 16px 14px}
+.viz svg{display:block;width:100%;overflow:visible}
+.viz .grid{stroke:var(--grid);stroke-width:1}
+.viz .base{stroke:var(--baseline);stroke-width:1}
+.viz .tick{fill:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.viz .hit{fill:var(--text);fill-opacity:0}
+.viz .hit:hover{fill-opacity:.06}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.drow{display:grid;grid-template-columns:minmax(90px,30%) 1fr;gap:12px;align-items:center;padding:6px 0}
+.drow .dl{display:flex;flex-direction:column;line-height:1.3;min-width:0}
+.drow .dl b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track{display:flex;gap:2px;height:16px}
+.seg{min-width:3px;cursor:default}
+.seg:first-child{border-radius:4px 0 0 4px}
+.seg:last-child{border-radius:0 4px 4px 0}
+.seg:only-child{border-radius:4px}
+.seg:hover{filter:brightness(1.1)}
+details.tv{margin-top:10px;font-size:13px}
+details.tv summary{cursor:pointer;color:var(--muted)}
+details.tv table{margin-top:6px}
+#vizTip{position:fixed;z-index:60;display:none;pointer-events:none;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:13px;box-shadow:0 6px 20px rgba(0,0,0,.18);min-width:140px}
+#vizTip .tt{font-weight:600;margin-bottom:4px}
+#vizTip .tr{display:flex;align-items:center;gap:8px;justify-content:space-between}
+#vizTip .tr i{width:8px;height:8px;border-radius:2px;display:inline-block;margin-right:6px}
+#vizTip .tr b{font-variant-numeric:tabular-nums}
+@media (max-width:1200px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:1000px){.monitor{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}.dash2,.dash3{grid-template-columns:1fr}}
+@media (max-width:640px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){
+  main{padding:16px}
+  header{padding:10px 16px}
+  nav{padding:6px 16px 0}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cams{grid-template-columns:1fr}
+  .reg{grid-template-columns:1fr}
+  #clock{display:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>ระบบตรวจสอบพนักงานเข้า-ออกพื้นที่</h1>
+  <span class="chip" id="modelChip"><span class="dot"></span><span id="modelText">กำลังโหลดโมเดลจดจำใบหน้า…</span></span>
+  <span id="clock"></span>
+</header>
+<nav>
+  <button data-go="dashboard" class="active">แดชบอร์ด</button>
+  <button data-go="monitor">หน้าจอกล้อง</button>
+  <button data-go="employees">รายชื่อพนักงาน</button>
+  <button data-go="history">ประวัติเข้า-ออก</button>
+  <button data-go="settings">ตั้งค่า</button>
+</nav>
+<main>
+  <!-- DASHBOARD -->
+  <section data-tab="dashboard" class="active">
+    <div class="toolbar">
+      <label class="f" style="flex-direction:row;align-items:center;gap:8px">วันที่ <input type="date" id="dDate"></label>
+      <button class="btn" id="dToday">วันนี้</button>
+      <span class="hint" id="dHint"></span>
+    </div>
+    <div class="kpis">
+      <div class="card stat"><div class="k" id="dkInsideK">อยู่ในพื้นที่ขณะนี้</div><div class="v" id="dkInside">0</div><div class="sub" id="dkInsideSub">&nbsp;</div></div>
+      <div class="card stat"><div class="k">มาทำงาน</div><div class="v" id="dkCame">0</div><div class="sub" id="dkCameSub">&nbsp;</div></div>
+      <div class="card stat"><div class="k">มาสาย</div><div class="v" id="dkLate">0</div><div class="sub" id="dkLateSub">&nbsp;</div></div>
+      <div class="card stat"><div class="k">ยังไม่เข้าพื้นที่</div><div class="v" id="dkAbsent">0</div><div class="sub">จากพนักงานที่มีสิทธิ์</div></div>
+      <div class="card stat"><div class="k">แจ้งเตือน</div><div class="v" id="dkAlert">0</div><div class="sub" id="dkAlertSub">&nbsp;</div></div>
+    </div>
+    <div class="dash2">
+      <div class="card"><h2>จำนวนเข้า-ออกรายชั่วโมง</h2><div class="viz" id="vHour"></div></div>
+      <div class="card"><h2>พนักงานที่มาทำงาน ย้อนหลัง 7 วัน</h2><div class="viz" id="vWeek"></div></div>
+    </div>
+    <div class="dash2">
+      <div class="card"><h2>สถานะพนักงานตามแผนก</h2><div class="viz" id="vDept"></div></div>
+      <div class="card"><h2>สรุปตามจุดติดตั้งกล้อง</h2><div class="tablewrap" id="vDoor"></div></div>
+    </div>
+    <div class="dash3">
+      <div class="card"><h2>มาสาย <span class="count" id="lateCount"></span></h2><div class="list" id="lateList"></div></div>
+      <div class="card"><h2>ยังไม่เข้าพื้นที่ <span class="count" id="absentCount"></span></h2><div class="list" id="absentList"></div></div>
+      <div class="card"><h2>แจ้งเตือน <span class="count" id="alertCount"></span></h2><div class="list" id="alertList"></div></div>
+    </div>
+  </section>
+
+  <!-- MONITOR -->
+  <section data-tab="monitor">
+    <div class="stats">
+      <div class="card stat"><div class="k">อยู่ในพื้นที่ขณะนี้</div><div class="v" id="stInside">0</div></div>
+      <div class="card stat"><div class="k">เข้าวันนี้ (คน)</div><div class="v" id="stIn">0</div></div>
+      <div class="card stat"><div class="k">ออกวันนี้ (คน)</div><div class="v" id="stOut">0</div></div>
+      <div class="card stat"><div class="k">แจ้งเตือนวันนี้ (ไม่รู้จัก/ไม่มีสิทธิ์)</div><div class="v" id="stAlert">0</div></div>
+    </div>
+    <div class="monitor">
+      <div>
+        <div class="toolbar">
+          <button class="btn primary" id="addCamBtn">+ เพิ่มกล้อง</button>
+          <span class="hint">กำหนดกล้องแต่ละตัวเป็น “ประตูเข้า”, “ประตูออก” หรือ “สลับอัตโนมัติ”</span>
+        </div>
+        <div class="cams" id="cams"></div>
+        <div class="card empty" id="camsEmpty">
+          <b>ยังไม่มีกล้อง</b>
+          <ol>
+            <li>ลงทะเบียนใบหน้าพนักงานที่แท็บ “รายชื่อพนักงาน”</li>
+            <li>กด “+ เพิ่มกล้อง” แล้วเลือกกล้อง (USB / เว็บแคม / กล้อง IP ผ่าน virtual camera)</li>
+            <li>ระบบจะจดจำใบหน้าและบันทึกเวลาเข้า-ออกให้อัตโนมัติ</li>
+          </ol>
+        </div>
+      </div>
+      <div class="side">
+        <div class="card">
+          <h2>อยู่ในพื้นที่ขณะนี้ <span class="count" id="insideCount">0</span></h2>
+          <div class="list" id="insideList"></div>
+        </div>
+        <div class="card">
+          <h2>เหตุการณ์ล่าสุด <span class="count" id="feedCount">0</span></h2>
+          <div class="list" id="feed"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- EMPLOYEES -->
+  <section data-tab="employees">
+    <div class="card">
+      <div class="filters">
+        <label class="f">ค้นหา<input type="text" id="empSearch" placeholder="รหัส / ชื่อ / แผนก"></label>
+        <span style="flex:1"></span>
+        <button class="btn primary" id="newEmpBtn">+ ลงทะเบียนพนักงาน</button>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th></th><th>รหัส</th><th>ชื่อ-สกุล</th><th>แผนก</th><th>สิทธิ์เข้าพื้นที่</th><th>ภาพใบหน้า</th><th>สถานะปัจจุบัน</th><th></th></tr></thead>
+          <tbody id="empBody"></tbody>
+        </table>
+      </div>
+      <div class="empty" id="empEmpty">ยังไม่มีพนักงานในระบบ — กด “+ ลงทะเบียนพนักงาน”</div>
+    </div>
+  </section>
+
+  <!-- HISTORY -->
+  <section data-tab="history">
+    <div class="card" style="margin-bottom:16px">
+      <div class="filters">
+        <label class="f">ตั้งแต่วันที่<input type="date" id="hFrom"></label>
+        <label class="f">ถึงวันที่<input type="date" id="hTo"></label>
+        <label class="f">ค้นหา<input type="text" id="hText" placeholder="รหัส / ชื่อ / แผนก / กล้อง"></label>
+        <label class="f">ทิศทาง<select id="hDir"><option value="">ทั้งหมด</option><option value="IN">เข้า</option><option value="OUT">ออก</option></select></label>
+        <label class="f">สถานะ<select id="hFlag"><option value="">ทั้งหมด</option><option value="ok">ปกติ</option><option value="unknown">ไม่รู้จัก</option><option value="blocked">ไม่มีสิทธิ์</option></select></label>
+        <button class="btn primary" id="hSearch">ค้นหา</button>
+        <button class="btn" id="hExport">ส่งออก Excel (CSV)</button>
+      </div>
+      <h2>สรุปเวลาเข้า-ออกรายคน <span class="count" id="sumCount"></span></h2>
+      <div class="tablewrap" style="max-height:340px">
+        <table>
+          <thead><tr><th>วันที่</th><th>รหัส</th><th>ชื่อ-สกุล</th><th>แผนก</th><th>เข้าครั้งแรก</th><th>ออกครั้งสุดท้าย</th><th>รวมเวลา</th><th>จำนวนครั้ง</th></tr></thead>
+          <tbody id="sumBody"></tbody>
+        </table>
+      </div>
+      <button class="btn sm" id="sumExport" style="margin:10px 16px">ส่งออกสรุป (CSV)</button>
+    </div>
+    <div class="card">
+      <h2>รายการทั้งหมด <span class="count" id="hCount"></span></h2>
+      <div class="tablewrap" style="max-height:560px">
+        <table>
+          <thead><tr><th>ภาพ</th><th>วันที่</th><th>เวลา</th><th>รหัส</th><th>ชื่อ-สกุล</th><th>แผนก</th><th>ทิศทาง</th><th>กล้อง</th><th>สถานะ</th><th>ความคล้าย</th></tr></thead>
+          <tbody id="hBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section data-tab="settings">
+    <div class="grid2">
+      <div class="card">
+        <h2>การจดจำใบหน้า</h2>
+        <div class="form">
+          <label class="f">ความเข้มงวดในการจับคู่ (ระยะห่างสูงสุด)<input type="number" step="0.01" min="0.3" max="0.7" id="sThreshold"><span class="hint">ค่าน้อย = เข้มงวดมากขึ้น จำผิดคนน้อยลง (แนะนำ 0.45–0.55)</span></label>
+          <label class="f">ต้องเห็นซ้ำกี่เฟรมจึงบันทึก<input type="number" min="1" max="10" id="sConfirm"><span class="hint">ลดการบันทึกผิดจากภาพเบลอ</span></label>
+          <label class="f">ขนาดใบหน้าขั้นต่ำ (พิกเซล)<input type="number" min="20" max="400" id="sMinFace"><span class="hint">ใบหน้าเล็กกว่านี้ (อยู่ไกลกล้อง) จะไม่ถูกบันทึก</span></label>
+          <label class="f">ตัวตรวจจับใบหน้า<select id="sDetector"><option value="ssd">SSD MobileNet (แม่นยำ)</option><option value="tiny">Tiny (เร็ว, เครื่องสเปกต่ำ)</option></select></label>
+          <label class="f">รอบการตรวจ (มิลลิวินาที)<input type="number" min="100" max="3000" step="50" id="sInterval"></label>
+        </div>
+      </div>
+      <div class="card">
+        <h2>การบันทึกและแจ้งเตือน</h2>
+        <div class="form">
+          <label class="f">เวลาเข้างาน<input type="time" id="sWorkStart"><span class="hint">ใช้คำนวณ “มาสาย” ในแดชบอร์ด</span></label>
+          <label class="f">อนุโลมมาสายได้ (นาที)<input type="number" min="0" max="240" id="sGrace"></label>
+          <label class="f">ไม่บันทึกคนเดิมซ้ำภายใน (วินาที)<input type="number" min="5" max="3600" id="sCooldown"><span class="hint">กล้องแบบ “สลับอัตโนมัติ” ใช้ค่านี้เป็นช่วงห่างขั้นต่ำระหว่างเข้า→ออก</span></label>
+          <label class="f">บันทึกคนที่ไม่รู้จักทุก ๆ (วินาที / กล้อง)<input type="number" min="5" max="3600" id="sUnknownCooldown"></label>
+          <label class="f">บันทึกคนที่ไม่รู้จัก<select id="sSaveUnknown"><option value="1">บันทึกพร้อมภาพ</option><option value="0">ไม่บันทึก</option></select></label>
+          <label class="f">เสียงแจ้งเตือน<select id="sSound"><option value="1">เปิด</option><option value="0">ปิด</option></select></label>
+          <div><button class="btn primary" id="saveSettings">บันทึกการตั้งค่า</button></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>ข้อมูล</h2>
+        <div class="form">
+          <div class="hint">ข้อมูลทั้งหมดเก็บอยู่ในเบราว์เซอร์ของเครื่องนี้เท่านั้น ควรสำรองข้อมูลเป็นประจำ</div>
+          <div class="toolbar">
+            <button class="btn" id="backupBtn">สำรองข้อมูล (JSON)</button>
+            <label class="btn">นำเข้าข้อมูลสำรอง<input type="file" id="restoreFile" accept=".json" hidden></label>
+          </div>
+          <div class="toolbar">
+            <button class="btn" id="resetPresence">ล้างสถานะ “อยู่ในพื้นที่” ทั้งหมด</button>
+            <button class="btn danger" id="clearLogs">ลบประวัติเข้า-ออกทั้งหมด</button>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>การเชื่อมต่อกล้องวงจรปิด (IP / RTSP)</h2>
+        <div class="form hint" style="font-size:14px">
+          <div>เบราว์เซอร์เปิดสตรีม RTSP ตรง ๆ ไม่ได้ ให้แปลงกล้อง IP เป็น “กล้องเสมือน” ก่อน แล้วเลือกในหน้า “เพิ่มกล้อง”:</div>
+          <ol style="margin:0;padding-left:20px">
+            <li><b>OBS Studio</b>: Sources → Media Source → ใส่ URL เช่น <code>rtsp://user:pass@192.168.1.64:554/Streaming/Channels/101</code> → กด “Start Virtual Camera”</li>
+            <li>หรือใช้โปรแกรม NVR/VMS ของกล้องที่มีฟังก์ชัน virtual camera</li>
+            <li>กล้อง USB / เว็บแคม ใช้งานได้ทันที</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- Add camera dialog -->
+<dialog id="camDlg">
+  <div class="hd">เพิ่มกล้อง <button class="btn sm x" data-close>✕</button></div>
+  <div class="bd">
+    <label class="f">กล้อง<select id="camDevice"></select></label>
+    <label class="f">ชื่อจุดติดตั้ง<input type="text" id="camName" placeholder="เช่น ประตู 1 ฝั่งโรงผลิต"></label>
+    <label class="f">หน้าที่ของกล้อง<select id="camDir"><option value="IN">ประตูเข้า</option><option value="OUT">ประตูออก</option><option value="AUTO">สลับอัตโนมัติ (กล้องตัวเดียวทั้งเข้าและออก)</option></select></label>
+  </div>
+  <div class="ft"><button class="btn" data-close>ยกเลิก</button><button class="btn primary" id="camAdd">เพิ่มกล้อง</button></div>
+</dialog>
+
+<!-- Employee dialog -->
+<dialog id="empDlg">
+  <div class="hd"><span id="empDlgTitle">ลงทะเบียนพนักงาน</span> <button class="btn sm x" data-close>✕</button></div>
+  <div class="bd">
+    <div class="reg">
+      <div class="form" style="padding:0">
+        <label class="f">รหัสพนักงาน *<input type="text" id="eId"></label>
+        <label class="f">ชื่อ-สกุล *<input type="text" id="eName"></label>
+        <label class="f">แผนก<input type="text" id="eDept"></label>
+        <label class="f">สิทธิ์เข้าพื้นที่<select id="eStatus"><option value="active">อนุญาต</option><option value="blocked">ไม่อนุญาต (แจ้งเตือนเมื่อพบ)</option></select></label>
+      </div>
+      <div style="display:grid;gap:8px;align-content:start">
+        <div class="regcam"><video id="regVideo" autoplay muted playsinline></video></div>
+        <div class="toolbar" style="margin:0">
+          <select id="regDevice" style="flex:1"></select>
+          <button class="btn sm" id="regCamToggle">เปิดกล้อง</button>
+          <button class="btn sm primary" id="regShot" disabled>ถ่ายภาพ</button>
+        </div>
+        <label class="btn sm" style="text-align:center">อัปโหลดรูปใบหน้า (เลือกได้หลายรูป)<input type="file" id="regFiles" accept="image/*" multiple hidden></label>
+      </div>
+    </div>
+    <div>
+      <div style="margin-bottom:6px"><b>ภาพใบหน้า</b> <span class="hint" id="sampleHint">— แนะนำ 3–5 ภาพ ต่างมุมเล็กน้อย / มีและไม่มีหน้ากาก-หมวก</span></div>
+      <div class="samples" id="samples"></div>
+    </div>
+  </div>
+  <div class="ft"><button class="btn danger" id="eDelete" style="margin-right:auto">ลบพนักงาน</button><button class="btn" data-close>ยกเลิก</button><button class="btn primary" id="eSave">บันทึก</button></div>
+</dialog>
+
+<div id="toasts"></div>
+<div id="vizTip"></div>
+
+<script>
+'use strict';
+const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.13/model/';
+const DEFAULTS = {threshold:0.5, confirm:2, minFace:60, detector:'ssd', interval:300, cooldown:60, unknownCooldown:20, saveUnknown:true, sound:true, workStart:'08:00', grace:0};
+
+/* ---------- helpers ---------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+const fmtTime = ts => { const d=new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+const fmtDate = ts => new Date(ts).toLocaleDateString('th-TH',{year:'numeric',month:'2-digit',day:'2-digit'});
+const isoDate = ts => { const d=new Date(ts); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
+const dayStart = ts => { const d=new Date(ts); d.setHours(0,0,0,0); return d.getTime(); };
+const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const DIR_LABEL = {IN:'เข้า', OUT:'ออก', AUTO:'สลับอัตโนมัติ', UNK:'-'};
+const dirBadge = d => d==='IN' ? '<span class="badge b-in">เข้า</span>' : d==='OUT' ? '<span class="badge b-out">ออก</span>' : '<span class="badge b-muted">-</span>';
+const flagBadge = f => f==='unknown' ? '<span class="badge b-warn">ไม่รู้จัก</span>' : f==='blocked' ? '<span class="badge b-danger">ไม่มีสิทธิ์</span>' : '<span class="badge b-muted">ปกติ</span>';
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+function toast(msg, kind='') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind; el.textContent = msg;
+  $('#toasts').prepend(el);
+  while ($('#toasts').children.length > 4) $('#toasts').lastChild.remove();
+  setTimeout(() => el.remove(), 4500);
+}
+let audioCtx = null;
+function beep() {
+  if (!settings.sound) return;
+  try {
+    audioCtx = audioCtx || new AudioContext();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = 'square'; o.frequency.value = 880; g.gain.value = 0.06;
+    o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 0.25);
+  } catch (e) {}
+}
+function download(text, name, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type}));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+const csvQ = v => '"' + String(v ?? '').replace(/"/g,'""') + '"';
+const toCSV = (head, rows) => '﻿' + [head, ...rows].map(r => r.map(csvQ).join(',')).join('\r\n');
+
+/* ---------- IndexedDB ---------- */
+const DB = {
+  db: null,
+  open() {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('cctv-access-monitor', 1);
+      r.onupgradeneeded = () => {
+        const d = r.result;
+        d.createObjectStore('employees', {keyPath:'id'});
+        d.createObjectStore('logs', {keyPath:'lid', autoIncrement:true}).createIndex('ts','ts');
+        d.createObjectStore('kv');
+      };
+      r.onsuccess = () => { this.db = r.result; res(); };
+      r.onerror = () => rej(r.error);
+    });
+  },
+  req(store, mode, fn) {
+    return new Promise((res, rej) => {
+      const t = this.db.transaction(store, mode);
+      const q = fn(t.objectStore(store));
+      t.oncomplete = () => res(q ? q.result : undefined);
+      t.onerror = () => rej(t.error);
+    });
+  },
+  all: (s) => DB.req(s, 'readonly', st => st.getAll()),
+  get: (s, k) => DB.req(s, 'readonly', st => st.get(k)),
+  put: (s, v, k) => DB.req(s, 'readwrite', st => k === undefined ? st.put(v) : st.put(v, k)),
+  del: (s, k) => DB.req(s, 'readwrite', st => st.delete(k)),
+  clear: (s) => DB.req(s, 'readwrite', st => st.clear()),
+  range: (from, to) => DB.req('logs', 'readonly', st => st.index('ts').getAll(IDBKeyRange.bound(from, to))),
+};
+
+/* ---------- state ---------- */
+let settings = {...DEFAULTS};
+let employees = [], empMap = {}, matcher = null, presence = {}, todayLogs = [], today = dayStart(Date.now());
+let cams = [], modelsReady = false, historyRows = [], summaryRows = [];
+const lastLogged = {}, hits = {}, unknownLast = {}, unknownHits = {};
+
+function rebuildMatcher() {
+  empMap = Object.fromEntries(employees.map(e => [e.id, e]));
+  const labeled = employees.filter(e => e.samples && e.samples.length)
+    .map(e => new faceapi.LabeledFaceDescriptors(e.id, e.samples.map(s => new Float32Array(s.d))));
+  matcher = labeled.length ? new faceapi.FaceMatcher(labeled, settings.threshold) : null;
+  if (modelsReady) $('#modelText').textContent = `พร้อมใช้งาน · พนักงาน ${employees.length} คน`;
+}
+function detectorOptions() {
+  return settings.detector === 'tiny'
+    ? new faceapi.TinyFaceDetectorOptions({inputSize:416, scoreThreshold:0.5})
+    : new faceapi.SsdMobilenetv1Options({minConfidence:0.5});
+}
+
+/* ---------- tabs & clock ---------- */
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('active', x === b));
+  document.querySelectorAll('section[data-tab]').forEach(s => s.classList.toggle('active', s.dataset.tab === b.dataset.go));
+  if (b.dataset.go === 'employees') renderEmployees();
+  if (b.dataset.go === 'history') runHistory();
+  if (b.dataset.go === 'dashboard') renderDashboard();
+});
+document.querySelectorAll('dialog [data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+setInterval(async () => {
+  const now = Date.now();
+  $('#clock').textContent = new Date(now).toLocaleString('th-TH');
+  if (dayStart(now) !== today) {
+    const followToday = $('#dDate').value === isoDate(today);
+    today = dayStart(now); todayLogs = []; renderFeed(); renderStats();
+    if (followToday) { $('#dDate').value = isoDate(today); dashSoon(); }
+  }
+}, 1000);
+
+/* ---------- snapshot & drawing ---------- */
+function snap(src, b, size=160) {
+  const W = src.videoWidth || src.naturalWidth || src.width, H = src.videoHeight || src.naturalHeight || src.height;
+  const m = b.width * 0.35;
+  const sx = Math.max(0, b.x - m), sy = Math.max(0, b.y - m);
+  const sw = Math.min(W - sx, b.width + 2*m), sh = Math.min(H - sy, b.height + 2*m);
+  const c = document.createElement('canvas'), s = size / Math.max(sw, sh);
+  c.width = Math.round(sw*s); c.height = Math.round(sh*s);
+  c.getContext('2d').drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.75);
+}
+function drawBox(ctx, b, color, text) {
+  const lw = Math.max(2, ctx.canvas.width / 320), fs = Math.max(14, Math.round(ctx.canvas.width / 45));
+  ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.strokeRect(b.x, b.y, b.width, b.height);
+  ctx.font = `600 ${fs}px "IBM Plex Sans Thai", sans-serif`;
+  const tw = ctx.measureText(text).width + 12, th = fs + 8, ty = Math.max(0, b.y - th);
+  ctx.fillStyle = color; ctx.fillRect(b.x - lw/2, ty, tw, th);
+  ctx.fillStyle = '#fff'; ctx.fillText(text, b.x + 6 - lw/2, ty + fs);
+}
+
+/* ---------- cameras ---------- */
+async function videoDevices() {
+  let devs = await navigator.mediaDevices.enumerateDevices();
+  if (!devs.some(d => d.kind === 'videoinput' && d.label)) {
+    try { const s = await navigator.mediaDevices.getUserMedia({video:true}); s.getTracks().forEach(t => t.stop()); } catch (e) {}
+    devs = await navigator.mediaDevices.enumerateDevices();
+  }
+  return devs.filter(d => d.kind === 'videoinput');
+}
+async function fillDeviceSelect(sel) {
+  const devs = await videoDevices();
+  sel.innerHTML = devs.map((d, i) => `<option value="${esc(d.deviceId)}">${esc(d.label || 'กล้อง ' + (i+1))}</option>`).join('')
+    || '<option value="">ไม่พบกล้อง</option>';
+  return devs;
+}
+$('#addCamBtn').onclick = async () => {
+  if (!navigator.mediaDevices) return toast('เบราว์เซอร์นี้ไม่รองรับการใช้กล้อง (ใช้ Chrome หรือ Edge)', 'danger');
+  const devs = await fillDeviceSelect($('#camDevice'));
+  if (!devs.length) toast('ไม่พบกล้องที่เชื่อมต่อกับเครื่อง หรือยังไม่ได้อนุญาตให้ใช้กล้อง', 'warn');
+  $('#camName').value = 'ประตู ' + (cams.length + 1);
+  $('#camDlg').showModal();
+};
+$('#camAdd').onclick = async () => {
+  const sel = $('#camDevice');
+  if (!sel.value) return toast('กรุณาเลือกกล้อง', 'warn');
+  $('#camDlg').close();
+  await startCam({deviceId: sel.value, name: $('#camName').value.trim() || sel.selectedOptions[0].text, dir: $('#camDir').value});
+  saveCams();
+};
+function saveCams() { DB.put('kv', cams.map(c => ({id:c.id, deviceId:c.deviceId, name:c.name, dir:c.dir})), 'cams'); }
+
+async function startCam(cfg) {
+  const cam = {id: cfg.id || 'c' + Date.now(), deviceId: cfg.deviceId, name: cfg.name, dir: cfg.dir, paused: false, faces: 0, ms: 0};
+  const el = document.createElement('div');
+  el.className = 'card cam';
+  el.innerHTML = `
+    <div class="bar"><b>${esc(cam.name)}</b><span class="sp"></span>
+      <select class="dirSel">${['IN','OUT','AUTO'].map(d => `<option value="${d}" ${d===cam.dir?'selected':''}>${d==='IN'?'ประตูเข้า':d==='OUT'?'ประตูออก':'สลับอัตโนมัติ'}</option>`).join('')}</select>
+      <button class="btn sm pause">หยุด</button><button class="btn sm danger remove">ลบ</button></div>
+    <div class="view"><video autoplay muted playsinline></video><canvas></canvas></div>
+    <div class="meta"><span class="m1">กำลังเชื่อมต่อ…</span></div>`;
+  cam.el = el; cam.video = el.querySelector('video'); cam.canvas = el.querySelector('canvas');
+  el.querySelector('.dirSel').onchange = e => { cam.dir = e.target.value; saveCams(); };
+  el.querySelector('.pause').onclick = e => {
+    cam.paused = !cam.paused; e.target.textContent = cam.paused ? 'ทำงานต่อ' : 'หยุด';
+    if (cam.paused) cam.canvas.getContext('2d').clearRect(0, 0, cam.canvas.width, cam.canvas.height);
+  };
+  el.querySelector('.remove').onclick = () => {
+    if (!confirm(`ลบกล้อง “${cam.name}”?`)) return;
+    cam.stream && cam.stream.getTracks().forEach(t => t.stop());
+    el.remove(); cams = cams.filter(c => c !== cam); saveCams(); updateCamsEmpty();
+  };
+  cam.video.addEventListener('loadedmetadata', () => {
+    el.querySelector('.view').style.aspectRatio = `${cam.video.videoWidth} / ${cam.video.videoHeight}`;
+  });
+  $('#cams').append(el); cams.push(cam); updateCamsEmpty();
+  try {
+    cam.stream = await navigator.mediaDevices.getUserMedia({audio:false, video:{deviceId: cam.deviceId ? {exact: cam.deviceId} : undefined, width:{ideal:1280}, height:{ideal:720}}});
+    cam.video.srcObject = cam.stream;
+    await cam.video.play().catch(() => {});
+  } catch (e) {
+    el.querySelector('.view').insertAdjacentHTML('beforeend', `<div class="errmsg">เปิดกล้องไม่ได้: ${esc(e.message || e.name)}<br>ตรวจสอบการเชื่อมต่อ หรือการอนุญาตใช้กล้องของเบราว์เซอร์</div>`);
+    el.querySelector('.m1').textContent = 'ไม่ได้เชื่อมต่อ';
+  }
+  return cam;
+}
+function updateCamsEmpty() { $('#camsEmpty').style.display = cams.length ? 'none' : ''; }
+
+async function processCam(cam) {
+  const v = cam.video;
+  if (cam.paused || v.readyState < 2 || !v.videoWidth) return;
+  const t0 = performance.now();
+  const results = await faceapi.detectAllFaces(v, detectorOptions()).withFaceLandmarks().withFaceDescriptors();
+  cam.ms = Math.round(performance.now() - t0); cam.faces = results.length;
+  const c = cam.canvas;
+  if (c.width !== v.videoWidth || c.height !== v.videoHeight) { c.width = v.videoWidth; c.height = v.videoHeight; }
+  const ctx = c.getContext('2d'); ctx.clearRect(0, 0, c.width, c.height);
+  const OK = cssVar('--in') || '#15803d', WARN = '#d97706', BAD = '#dc2626', GREY = '#64748b';
+  const now = Date.now();
+  for (const r of results) {
+    const b = r.detection.box;
+    if (b.width < settings.minFace) { drawBox(ctx, b, GREY, 'ไกลเกินไป'); continue; }
+    let emp = null, dist = null;
+    if (matcher) {
+      const m = matcher.findBestMatch(r.descriptor);
+      if (m.label !== 'unknown' && empMap[m.label]) { emp = empMap[m.label]; dist = m.distance; }
+    }
+    if (emp) {
+      const blocked = emp.status === 'blocked';
+      drawBox(ctx, b, blocked ? BAD : '#16a34a', `${emp.name} ${Math.round((1 - dist) * 100)}%`);
+      const h = hits[emp.id];
+      if (h && now - h.t < 3000) { h.n++; h.t = now; } else hits[emp.id] = {n:1, t:now};
+      if (hits[emp.id].n >= settings.confirm && (!lastLogged[emp.id] || now - lastLogged[emp.id] > settings.cooldown * 1000)) {
+        lastLogged[emp.id] = now; hits[emp.id].n = 0;
+        await recordEvent({emp, cam, dist, box:b, flag: blocked ? 'blocked' : 'ok'});
+      }
+    } else {
+      drawBox(ctx, b, WARN, 'ไม่รู้จัก');
+      const h = unknownHits[cam.id];
+      if (h && now - h.t < 3000) { h.n++; h.t = now; } else unknownHits[cam.id] = {n:1, t:now};
+      if (settings.saveUnknown && unknownHits[cam.id].n >= settings.confirm + 1 &&
+          (!unknownLast[cam.id] || now - unknownLast[cam.id] > settings.unknownCooldown * 1000)) {
+        unknownLast[cam.id] = now; unknownHits[cam.id].n = 0;
+        await recordEvent({emp:null, cam, dist:null, box:b, flag:'unknown'});
+      }
+    }
+  }
+  cam.el.querySelector('.m1').textContent = `${DIR_LABEL[cam.dir]} · พบ ${cam.faces} ใบหน้า · ประมวลผล ${cam.ms} ms`;
+}
+
+async function recordEvent({emp, cam, dist, box, flag}) {
+  let dir = cam.dir;
+  if (dir === 'AUTO') dir = emp ? (presence[emp.id] && presence[emp.id].dir === 'IN' ? 'OUT' : 'IN') : 'UNK';
+  const log = {ts: Date.now(), empId: emp ? emp.id : null, name: emp ? emp.name : 'ไม่ทราบชื่อ', dept: emp ? (emp.dept || '') : '',
+    dir, camera: cam.name, distance: dist, flag, snapshot: snap(cam.video, box)};
+  log.lid = await DB.put('logs', log);
+  if (emp && (dir === 'IN' || dir === 'OUT')) {
+    presence[emp.id] = {dir, ts: log.ts, camera: cam.name};
+    await DB.put('kv', presence, 'presence');
+  }
+  todayLogs.unshift(log);
+  renderFeed(); renderStats(); renderPresence();
+  if ($('section[data-tab="employees"]').classList.contains('active')) renderEmployees();
+  dashSoon();
+  if (flag === 'unknown') { toast(`พบบุคคลที่ไม่รู้จัก ที่ ${cam.name}`, 'warn'); beep(); }
+  else if (flag === 'blocked') { toast(`⚠ ${emp.name} ไม่มีสิทธิ์เข้าพื้นที่ (${cam.name})`, 'danger'); beep(); }
+  else toast(`${emp.name} — ${DIR_LABEL[dir]} (${cam.name})`, dir === 'IN' ? 'ok' : '');
+}
+
+async function loop() {
+  if (modelsReady) {
+    for (const cam of cams) { try { await processCam(cam); } catch (e) { console.error(e); } }
+  }
+  setTimeout(loop, settings.interval);
+}
+
+/* ---------- monitor rendering ---------- */
+function renderStats() {
+  const inSet = new Set(), outSet = new Set(); let alerts = 0;
+  for (const l of todayLogs) {
+    if (l.empId && l.dir === 'IN') inSet.add(l.empId);
+    if (l.empId && l.dir === 'OUT') outSet.add(l.empId);
+    if (l.flag !== 'ok') alerts++;
+  }
+  $('#stIn').textContent = inSet.size; $('#stOut').textContent = outSet.size; $('#stAlert').textContent = alerts;
+}
+function renderPresence() {
+  const inside = Object.entries(presence).filter(([id, p]) => p.dir === 'IN').sort((a, b) => b[1].ts - a[1].ts);
+  $('#stInside').textContent = inside.length; $('#insideCount').textContent = inside.length;
+  $('#insideList').innerHTML = inside.map(([id, p]) => {
+    const e = empMap[id] || {name: id, dept: ''};
+    const img = e.samples && e.samples[0] ? e.samples[0].thumb : BLANK;
+    return `<div class="row"><img src="${img}" alt=""><div class="t"><div><b>${esc(e.name)}</b> <span class="s">${esc(id)}</span></div>
+      <div class="s">${esc(e.dept)} · เข้า ${fmtTime(p.ts)}${dayStart(p.ts) !== today ? ' (' + fmtDate(p.ts) + ')' : ''} · ${esc(p.camera)}</div></div></div>`;
+  }).join('') || '<div class="empty">ไม่มีพนักงานในพื้นที่</div>';
+}
+function renderFeed() {
+  $('#feedCount').textContent = todayLogs.length + ' รายการวันนี้';
+  $('#feed').innerHTML = todayLogs.slice(0, 40).map(l => `
+    <div class="row"><img src="${l.snapshot || BLANK}" alt=""><div class="t">
+      <div><b>${esc(l.name)}</b> ${l.empId ? '<span class="s">' + esc(l.empId) + '</span>' : ''}</div>
+      <div class="s">${fmtTime(l.ts)} · ${esc(l.camera)}</div></div>
+      <div style="display:grid;gap:4px;justify-items:end">${dirBadge(l.dir)}${l.flag !== 'ok' ? flagBadge(l.flag) : ''}</div></div>`).join('')
+    || '<div class="empty">ยังไม่มีเหตุการณ์วันนี้</div>';
+}
+
+/* ---------- employees ---------- */
+$('#empSearch').oninput = renderEmployees;
+function renderEmployees() {
+  const q = $('#empSearch').value.trim().toLowerCase();
+  const list = employees.filter(e => !q || [e.id, e.name, e.dept].join(' ').toLowerCase().includes(q))
+    .sort((a, b) => a.id.localeCompare(b.id));
+  $('#empEmpty').style.display = employees.length ? 'none' : '';
+  $('#empBody').innerHTML = list.map(e => {
+    const p = presence[e.id];
+    const st = p ? (p.dir === 'IN' ? `<span class="badge b-in">อยู่ในพื้นที่</span> <span class="hint">${fmtTime(p.ts)}</span>` : `<span class="badge b-out">ออกแล้ว</span> <span class="hint">${fmtTime(p.ts)}</span>`) : '<span class="hint">-</span>';
+    return `<tr><td><img src="${e.samples && e.samples[0] ? e.samples[0].thumb : BLANK}" alt=""></td><td>${esc(e.id)}</td><td>${esc(e.name)}</td><td>${esc(e.dept)}</td>
+      <td>${e.status === 'blocked' ? '<span class="badge b-danger">ไม่อนุญาต</span>' : '<span class="badge b-in">อนุญาต</span>'}</td>
+      <td class="num">${(e.samples || []).length} ภาพ</td><td>${st}</td>
+      <td><button class="btn sm" data-edit="${esc(e.id)}">แก้ไข</button></td></tr>`;
+  }).join('');
+  $('#empBody').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openEmp(empMap[b.dataset.edit]));
+}
+
+let editing = null, regSamples = [], regStream = null;
+$('#newEmpBtn').onclick = () => openEmp(null);
+async function openEmp(emp) {
+  if (!modelsReady) return toast('กรุณารอโหลดโมเดลจดจำใบหน้าให้เสร็จก่อน', 'warn');
+  editing = emp;
+  $('#empDlgTitle').textContent = emp ? 'แก้ไขข้อมูลพนักงาน' : 'ลงทะเบียนพนักงาน';
+  $('#eId').value = emp ? emp.id : ''; $('#eId').disabled = !!emp;
+  $('#eName').value = emp ? emp.name : ''; $('#eDept').value = emp ? (emp.dept || '') : '';
+  $('#eStatus').value = emp ? (emp.status || 'active') : 'active';
+  $('#eDelete').style.display = emp ? '' : 'none';
+  regSamples = emp ? emp.samples.map(s => ({...s})) : [];
+  renderSamples();
+  $('#empDlg').showModal();
+  fillDeviceSelect($('#regDevice')).catch(() => {});
+}
+function stopRegCam() {
+  if (regStream) regStream.getTracks().forEach(t => t.stop());
+  regStream = null; $('#regVideo').srcObject = null;
+  $('#regCamToggle').textContent = 'เปิดกล้อง'; $('#regShot').disabled = true;
+}
+$('#empDlg').addEventListener('close', stopRegCam);
+$('#regCamToggle').onclick = async () => {
+  if (regStream) return stopRegCam();
+  try {
+    const id = $('#regDevice').value;
+    regStream = await navigator.mediaDevices.getUserMedia({audio:false, video:{deviceId: id ? {exact:id} : undefined, width:{ideal:1280}}});
+    $('#regVideo').srcObject = regStream; await $('#regVideo').play().catch(() => {});
+    $('#regCamToggle').textContent = 'ปิดกล้อง'; $('#regShot').disabled = false;
+  } catch (e) { toast('เปิดกล้องไม่ได้: ' + (e.message || e.name), 'danger'); }
+};
+$('#regShot').onclick = async () => {
+  const v = $('#regVideo'); if (!v.videoWidth) return;
+  const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+  c.getContext('2d').drawImage(v, 0, 0);
+  $('#regShot').disabled = true; await addSample(c, 'ภาพจากกล้อง'); $('#regShot').disabled = !regStream;
+};
+$('#regFiles').onchange = async e => {
+  for (const f of e.target.files) {
+    const img = new Image(); img.src = URL.createObjectURL(f);
+    try { await img.decode(); await addSample(img, f.name); } catch (err) { toast(`อ่านไฟล์ ${f.name} ไม่ได้`, 'danger'); }
+    URL.revokeObjectURL(img.src);
+  }
+  e.target.value = '';
+};
+function padImage(src) {
+  // tightly-cropped photos (e.g. ID-badge pictures) are hard to detect; add a neutral border around them
+  const W = src.naturalWidth || src.videoWidth || src.width, H = src.naturalHeight || src.videoHeight || src.height;
+  const p = Math.round(Math.max(W, H) * 0.5), c = document.createElement('canvas');
+  c.width = W + 2*p; c.height = H + 2*p;
+  const x = c.getContext('2d'); x.fillStyle = '#808080'; x.fillRect(0, 0, c.width, c.height); x.drawImage(src, p, p);
+  return c;
+}
+async function addSample(src, label) {
+  let det = await faceapi.detectAllFaces(src, new faceapi.SsdMobilenetv1Options({minConfidence:0.5})).withFaceLandmarks().withFaceDescriptors();
+  if (!det.length) {
+    src = padImage(src);
+    det = await faceapi.detectAllFaces(src, new faceapi.SsdMobilenetv1Options({minConfidence:0.35})).withFaceLandmarks().withFaceDescriptors();
+  }
+  if (!det.length) return toast(`${label}: ไม่พบใบหน้า`, 'warn');
+  if (det.length > 1) return toast(`${label}: พบ ${det.length} ใบหน้า — ต้องมีใบหน้าเดียวในภาพ`, 'warn');
+  const d = det[0];
+  if (matcher) {
+    const m = matcher.findBestMatch(d.descriptor);
+    if (m.label !== 'unknown' && (!editing || m.label !== editing.id) && empMap[m.label])
+      toast(`คำเตือน: ใบหน้านี้คล้ายกับ ${empMap[m.label].name} (${m.label}) ที่ลงทะเบียนไว้แล้ว`, 'warn');
+  }
+  regSamples.push({d: Array.from(d.descriptor), thumb: snap(src, d.detection.box, 200)});
+  renderSamples(); toast(`เพิ่มภาพใบหน้าแล้ว (${regSamples.length})`, 'ok');
+}
+function renderSamples() {
+  $('#samples').innerHTML = regSamples.map((s, i) => `<div class="sample"><img src="${s.thumb}" alt=""><button data-i="${i}" title="ลบภาพ">×</button></div>`).join('')
+    || '<span class="hint">ยังไม่มีภาพ — เปิดกล้องแล้วกด “ถ่ายภาพ” หรืออัปโหลดรูป</span>';
+  $('#samples').querySelectorAll('button').forEach(b => b.onclick = () => { regSamples.splice(+b.dataset.i, 1); renderSamples(); });
+}
+$('#eSave').onclick = async () => {
+  const id = $('#eId').value.trim(), name = $('#eName').value.trim();
+  if (!id || !name) return toast('กรุณากรอกรหัสและชื่อพนักงาน', 'warn');
+  if (!editing && empMap[id]) return toast(`รหัส ${id} มีอยู่แล้ว`, 'warn');
+  if (!regSamples.length) return toast('ต้องมีภาพใบหน้าอย่างน้อย 1 ภาพ', 'warn');
+  const emp = {id, name, dept: $('#eDept').value.trim(), status: $('#eStatus').value, samples: regSamples,
+    createdAt: editing ? editing.createdAt : Date.now(), updatedAt: Date.now()};
+  await DB.put('employees', emp);
+  employees = employees.filter(e => e.id !== id).concat(emp);
+  rebuildMatcher(); renderEmployees(); renderPresence();
+  $('#empDlg').close(); toast(`บันทึก ${name} แล้ว`, 'ok');
+};
+$('#eDelete').onclick = async () => {
+  if (!editing || !confirm(`ลบพนักงาน ${editing.name} (${editing.id}) และข้อมูลใบหน้า?\nประวัติเข้า-ออกเดิมยังคงอยู่`)) return;
+  await DB.del('employees', editing.id);
+  employees = employees.filter(e => e.id !== editing.id);
+  delete presence[editing.id]; await DB.put('kv', presence, 'presence');
+  rebuildMatcher(); renderEmployees(); renderPresence(); $('#empDlg').close();
+};
+
+/* ---------- history ---------- */
+$('#hFrom').value = $('#hTo').value = isoDate(Date.now());
+$('#hSearch').onclick = runHistory;
+async function runHistory() {
+  const from = new Date($('#hFrom').value + 'T00:00:00').getTime(), to = new Date($('#hTo').value + 'T23:59:59.999').getTime();
+  if (isNaN(from) || isNaN(to)) return toast('กรุณาเลือกวันที่', 'warn');
+  const q = $('#hText').value.trim().toLowerCase(), dir = $('#hDir').value, flag = $('#hFlag').value;
+  const rows = (await DB.range(from, to)).reverse();
+  historyRows = rows.filter(l => (!q || [l.empId, l.name, l.dept, l.camera].join(' ').toLowerCase().includes(q))
+    && (!dir || l.dir === dir) && (!flag || l.flag === flag));
+  const shown = historyRows.slice(0, 1500);
+  $('#hCount').textContent = historyRows.length + ' รายการ' + (historyRows.length > shown.length ? ' (แสดง 1,500 รายการล่าสุด — ส่งออก CSV เพื่อดูทั้งหมด)' : '');
+  $('#hBody').innerHTML = shown.map(l => `<tr><td><img src="${l.snapshot || BLANK}" loading="lazy" alt=""></td><td>${fmtDate(l.ts)}</td><td class="num">${fmtTime(l.ts)}</td>
+    <td>${esc(l.empId || '-')}</td><td>${esc(l.name)}</td><td>${esc(l.dept)}</td><td>${dirBadge(l.dir)}</td><td>${esc(l.camera)}</td><td>${flagBadge(l.flag)}</td>
+    <td class="num">${l.distance != null ? Math.round((1 - l.distance) * 100) + '%' : '-'}</td></tr>`).join('')
+    || '<tr><td colspan="10" class="empty">ไม่พบรายการ</td></tr>';
+
+  // per person per day summary (known employees only)
+  const g = {};
+  for (const l of rows) {
+    if (!l.empId || (q && ![l.empId, l.name, l.dept, l.camera].join(' ').toLowerCase().includes(q))) continue;
+    const k = isoDate(l.ts) + '|' + l.empId;
+    const s = g[k] || (g[k] = {day: l.ts, empId: l.empId, name: l.name, dept: l.dept, firstIn: null, lastOut: null, n: 0});
+    s.n++;
+    if (l.dir === 'IN' && (s.firstIn === null || l.ts < s.firstIn)) s.firstIn = l.ts;
+    if (l.dir === 'OUT' && (s.lastOut === null || l.ts > s.lastOut)) s.lastOut = l.ts;
+  }
+  summaryRows = Object.values(g).sort((a, b) => dayStart(b.day) - dayStart(a.day) || a.empId.localeCompare(b.empId));
+  const dur = s => s.firstIn && s.lastOut && s.lastOut > s.firstIn ? (m => `${Math.floor(m/60)} ชม. ${m%60} น.`)(Math.round((s.lastOut - s.firstIn) / 60000)) : '-';
+  summaryRows.forEach(s => s.dur = dur(s));
+  $('#sumCount').textContent = summaryRows.length + ' รายการ';
+  $('#sumBody').innerHTML = summaryRows.map(s => `<tr><td>${fmtDate(s.day)}</td><td>${esc(s.empId)}</td><td>${esc(s.name)}</td><td>${esc(s.dept)}</td>
+    <td class="num">${s.firstIn ? fmtTime(s.firstIn) : '-'}</td><td class="num">${s.lastOut ? fmtTime(s.lastOut) : '<span class="badge b-in">ยังไม่ออก</span>'}</td>
+    <td>${s.dur}</td><td class="num">${s.n}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">ไม่พบรายการ</td></tr>';
+}
+$('#hExport').onclick = () => {
+  if (!historyRows.length) return toast('ไม่มีข้อมูลให้ส่งออก — กดค้นหาก่อน', 'warn');
+  download(toCSV(['วันที่','เวลา','รหัสพนักงาน','ชื่อ-สกุล','แผนก','ทิศทาง','กล้อง','สถานะ','ความคล้าย(%)'],
+    historyRows.map(l => [isoDate(l.ts), fmtTime(l.ts), l.empId || '', l.name, l.dept, DIR_LABEL[l.dir] || '-', l.camera,
+      l.flag === 'ok' ? 'ปกติ' : l.flag === 'unknown' ? 'ไม่รู้จัก' : 'ไม่มีสิทธิ์', l.distance != null ? Math.round((1 - l.distance) * 100) : ''])),
+    `access-log_${$('#hFrom').value}_${$('#hTo').value}.csv`, 'text/csv;charset=utf-8');
+};
+$('#sumExport').onclick = () => {
+  if (!summaryRows.length) return toast('ไม่มีข้อมูลสรุป', 'warn');
+  download(toCSV(['วันที่','รหัสพนักงาน','ชื่อ-สกุล','แผนก','เข้าครั้งแรก','ออกครั้งสุดท้าย','รวมเวลา','จำนวนครั้ง'],
+    summaryRows.map(s => [isoDate(s.day), s.empId, s.name, s.dept, s.firstIn ? fmtTime(s.firstIn) : '', s.lastOut ? fmtTime(s.lastOut) : '', s.dur, s.n])),
+    `attendance-summary_${$('#hFrom').value}_${$('#hTo').value}.csv`, 'text/csv;charset=utf-8');
+};
+
+/* ---------- dashboard ---------- */
+const DAY = 86400000, TH_DAYS = ['อา','จ','อ','พ','พฤ','ศ','ส'];
+$('#dDate').value = isoDate(Date.now());
+$('#dDate').onchange = () => renderDashboard();
+$('#dToday').onclick = () => { $('#dDate').value = isoDate(Date.now()); renderDashboard(); };
+const dashActive = () => $('section[data-tab="dashboard"]').classList.contains('active');
+let dashTimer = null;
+function dashSoon() { if (!dashActive()) return; clearTimeout(dashTimer); dashTimer = setTimeout(renderDashboard, 500); }
+window.addEventListener('resize', dashSoon);
+const minutesOf = hhmm => { const [h, m] = String(hhmm || '08:00').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+const pct = (a, b) => b ? Math.round(a / b * 100) : 0;
+
+// tooltip: any element with data-tip (pre-escaped HTML stored in the attribute)
+const vizTip = $('#vizTip');
+document.addEventListener('mousemove', e => {
+  const t = e.target.closest && e.target.closest('[data-tip]');
+  if (!t) { vizTip.style.display = 'none'; return; }
+  vizTip.innerHTML = t.dataset.tip; vizTip.style.display = 'block';
+  const r = vizTip.getBoundingClientRect();
+  let x = e.clientX + 14, y = e.clientY + 14;
+  if (x + r.width > innerWidth - 8) x = e.clientX - r.width - 14;
+  if (y + r.height > innerHeight - 8) y = e.clientY - r.height - 14;
+  vizTip.style.left = x + 'px'; vizTip.style.top = y + 'px';
+});
+const tipHTML = (title, rows) => `<div class="tt">${esc(title)}</div>` +
+  rows.map(r => `<div class="tr"><span>${r.color ? `<i style="background:var(${r.color})"></i>` : ''}${esc(r.name)}</span><b>${esc(r.value)}</b></div>`).join('');
+const legendHTML = series => `<div class="legend">${series.map(s => `<span><i style="background:var(${s.color})"></i>${esc(s.name)}</span>`).join('')}</div>`;
+
+function niceAxis(v) {
+  v = Math.max(v, 1);
+  const raw = v / 4, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = Math.max(1, [1, 2, 5, 10].map(m => m * p).find(s => s >= raw));
+  return {max: step * Math.ceil(v / step), step};
+}
+function topRounded(x, y, w, h, r) {
+  if (h <= 0) return '';
+  r = Math.min(r, w / 2, h);
+  return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+}
+// vertical bar chart: one or more series grouped per category, one y-axis
+function barChart(el, {labels, series, tipTitle, labelEvery = 1, height = 220, tableHead}) {
+  const W = Math.max(280, el.clientWidth - 32 || 600), H = height, ml = 30, mr = 6, mt = 8, mb = 24;
+  const pw = W - ml - mr, ph = H - mt - mb;
+  const {max, step} = niceAxis(Math.max(0, ...series.flatMap(s => s.values)));
+  const gw = pw / labels.length, inner = Math.min(gw * 0.74, 56 * series.length), gap = series.length > 1 ? 2 : 0;
+  const bw = (inner - gap * (series.length - 1)) / series.length;
+  let s = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img">`;
+  for (let t = 0; t <= max; t += step) {
+    const y = mt + ph - t / max * ph;
+    s += `<line x1="${ml}" x2="${W - mr}" y1="${y}" y2="${y}" class="${t === 0 ? 'base' : 'grid'}"/><text x="${ml - 6}" y="${y + 4}" class="tick" text-anchor="end">${t}</text>`;
+  }
+  labels.forEach((lb, i) => {
+    const gx = ml + i * gw + (gw - inner) / 2;
+    series.forEach((se, j) => {
+      const h = se.values[i] / max * ph;
+      s += `<path d="${topRounded(gx + j * (bw + gap), mt + ph - h, bw, h, 4)}" fill="var(${se.color})"/>`;
+    });
+    if (i % labelEvery === 0) s += `<text x="${ml + i * gw + gw / 2}" y="${H - 6}" class="tick" text-anchor="middle">${esc(lb)}</text>`;
+    const tip = tipHTML(tipTitle(i), series.map(se => ({name: se.name, value: se.fmt ? se.fmt(i) : se.values[i], color: series.length > 1 ? se.color : null})));
+    s += `<rect class="hit" x="${ml + i * gw}" y="${mt}" width="${gw}" height="${ph}" data-tip="${esc(tip)}"/>`;
+  });
+  s += '</svg>';
+  const table = `<details class="tv"><summary>ดูเป็นตาราง</summary><div class="tablewrap" style="max-height:240px"><table><thead><tr><th>${esc(tableHead)}</th>${series.map(se => `<th>${esc(se.name)}</th>`).join('')}</tr></thead><tbody>${
+    labels.map((lb, i) => `<tr><td>${esc(tipTitle(i))}</td>${series.map(se => `<td class="num">${esc(se.fmt ? se.fmt(i) : se.values[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+  el.innerHTML = (series.length > 1 ? legendHTML(series) : '') + s + table;
+}
+
+async function renderDashboard() {
+  const day = new Date($('#dDate').value + 'T00:00:00').getTime();
+  if (isNaN(day)) return;
+  const isToday = day === today;
+  const weekLogs = await DB.range(day - 6 * DAY, day + DAY - 1);
+  const logs = weekLogs.filter(l => l.ts >= day);
+  const active = employees.filter(e => e.status !== 'blocked');
+  const startMs = day + minutesOf(settings.workStart) * 60000, lateAfter = startMs + (settings.grace || 0) * 60000;
+
+  // per employee for the selected day
+  const per = {};
+  for (const l of logs) {
+    if (!l.empId) continue;
+    const p = per[l.empId] || (per[l.empId] = {firstIn: null, last: null, lastTs: 0});
+    if (l.dir === 'IN' && p.firstIn === null) p.firstIn = l.ts;
+    if (l.dir === 'IN' || l.dir === 'OUT') { p.last = l.dir; p.lastTs = l.ts; }
+  }
+  const came = id => per[id] && per[id].firstIn !== null;
+  // 0 = in area, 1 = came and left, 2 = not arrived
+  const stateOf = id => {
+    if (isToday ? (presence[id] && presence[id].dir === 'IN') : (per[id] && per[id].last === 'IN')) return 0;
+    return came(id) ? 1 : 2;
+  };
+  const cameActive = active.filter(e => came(e.id)).length;
+  const late = Object.keys(per).filter(id => came(id) && per[id].firstIn > lateAfter)
+    .map(id => ({id, ts: per[id].firstIn, min: Math.round((per[id].firstIn - startMs) / 60000)})).sort((a, b) => b.min - a.min);
+  const absent = active.filter(e => !came(e.id));
+  const alerts = logs.filter(l => l.flag !== 'ok').reverse();
+  const nUnknown = alerts.filter(l => l.flag === 'unknown').length;
+  const insideCount = isToday ? Object.values(presence).filter(p => p.dir === 'IN').length : employees.filter(e => stateOf(e.id) === 0).length;
+
+  $('#dHint').textContent = `เวลาเข้างาน ${settings.workStart}${settings.grace ? ' (อนุโลม ' + settings.grace + ' นาที)' : ''} · แก้ไขได้ที่แท็บตั้งค่า`;
+  $('#dkInsideK').textContent = isToday ? 'อยู่ในพื้นที่ขณะนี้' : 'ยังไม่ออก ณ สิ้นวัน';
+  $('#dkInside').textContent = insideCount;
+  $('#dkInsideSub').textContent = isToday ? 'อัปเดตตามกล้องแบบเรียลไทม์' : fmtDate(day);
+  $('#dkCame').textContent = `${cameActive} / ${active.length}`;
+  $('#dkCameSub').textContent = `อัตราการมา ${pct(cameActive, active.length)}%`;
+  $('#dkLate').textContent = late.length;
+  $('#dkLateSub').textContent = `เข้าหลัง ${fmtTime(lateAfter).slice(0, 5)} น.`;
+  $('#dkAbsent').textContent = absent.length;
+  $('#dkAlert').textContent = alerts.length;
+  $('#dkAlertSub').textContent = `ไม่รู้จัก ${nUnknown} · ไม่มีสิทธิ์ ${alerts.length - nUnknown}`;
+
+  // hourly in/out
+  const hin = Array(24).fill(0), hout = Array(24).fill(0);
+  for (const l of logs) { const h = new Date(l.ts).getHours(); if (l.dir === 'IN') hin[h]++; else if (l.dir === 'OUT') hout[h]++; }
+  // show 05:00–20:59 by default, widened to include any hour with activity
+  const used = hin.map((v, h) => v + hout[h] ? h : -1).filter(h => h >= 0);
+  const h0 = Math.min(5, ...used), h1 = Math.max(20, ...used);
+  const hrs = Array.from({length: h1 - h0 + 1}, (_, i) => h0 + i);
+  const vin = hrs.map(h => hin[h]), vout = hrs.map(h => hout[h]);
+  const narrow = $('#vHour').clientWidth < 520;
+  barChart($('#vHour'), {
+    labels: hrs.map(pad), labelEvery: narrow ? 3 : (hrs.length > 18 ? 2 : 1), tableHead: 'ช่วงเวลา',
+    tipTitle: i => `${pad(hrs[i])}:00–${pad(hrs[i])}:59 น.`,
+    series: [{name: 'เข้า', color: '--s1', values: vin, fmt: i => vin[i] + ' ครั้ง'}, {name: 'ออก', color: '--s2', values: vout, fmt: i => vout[i] + ' ครั้ง'}],
+  });
+
+  // last 7 days: distinct employees with an entry
+  const days = [], wk = [];
+  for (let d = 6; d >= 0; d--) {
+    const ds = day - d * DAY, set = new Set();
+    for (const l of weekLogs) if (l.empId && l.dir === 'IN' && l.ts >= ds && l.ts < ds + DAY) set.add(l.empId);
+    days.push(ds); wk.push(set.size);
+  }
+  barChart($('#vWeek'), {
+    labels: days.map(ds => `${TH_DAYS[new Date(ds).getDay()]} ${new Date(ds).getDate()}`), tableHead: 'วันที่',
+    tipTitle: i => new Date(days[i]).toLocaleDateString('th-TH', {weekday: 'long', day: 'numeric', month: 'short'}),
+    series: [{name: 'พนักงานที่มา', color: '--s1', values: wk, fmt: i => `${wk[i]} คน (${pct(wk[i], active.length)}%)`}],
+  });
+
+  // department status (100% stacked)
+  const SEG = [{name: isToday ? 'อยู่ในพื้นที่' : 'ยังไม่ออก', color: '--s1'}, {name: 'ออกแล้ว', color: '--s2'}, {name: 'ยังไม่เข้า', color: '--none'}];
+  const depts = {};
+  for (const e of active) {
+    const k = e.dept || 'ไม่ระบุแผนก', g = depts[k] || (depts[k] = {dept: k, n: [0, 0, 0]});
+    g.n[stateOf(e.id)]++;
+  }
+  const drows = Object.values(depts).map(g => ({...g, total: g.n[0] + g.n[1] + g.n[2]})).sort((a, b) => b.total - a.total);
+  $('#vDept').innerHTML = drows.length ? legendHTML(SEG) + drows.map(g => {
+    const tip = esc(tipHTML(g.dept, SEG.map((s, i) => ({name: s.name, value: `${g.n[i]} คน`, color: s.color}))));
+    return `<div class="drow"><div class="dl"><b title="${esc(g.dept)}">${esc(g.dept)}</b><span class="hint">มา ${g.n[0] + g.n[1]}/${g.total} คน · ${pct(g.n[0] + g.n[1], g.total)}%</span></div>
+      <div class="track" data-tip="${tip}">${g.n.map((n, i) => n ? `<span class="seg" style="flex:${n} 0 0;background:var(${SEG[i].color})"></span>` : '').join('')}</div></div>`;
+  }).join('') : '<div class="empty">ยังไม่มีพนักงานในระบบ</div>';
+
+  // per camera
+  const doors = {};
+  for (const l of logs) {
+    const d = doors[l.camera] || (doors[l.camera] = {inn: 0, out: 0, alert: 0, last: 0});
+    if (l.dir === 'IN') d.inn++; else if (l.dir === 'OUT') d.out++;
+    if (l.flag !== 'ok') d.alert++;
+    d.last = Math.max(d.last, l.ts);
+  }
+  const dl = Object.entries(doors).sort((a, b) => (b[1].inn + b[1].out) - (a[1].inn + a[1].out));
+  $('#vDoor').innerHTML = dl.length ? `<table><thead><tr><th>จุดติดตั้ง</th><th>เข้า</th><th>ออก</th><th>แจ้งเตือน</th><th>ล่าสุด</th></tr></thead><tbody>${
+    dl.map(([n, d]) => `<tr><td>${esc(n)}</td><td class="num">${d.inn}</td><td class="num">${d.out}</td><td class="num">${d.alert ? `<span class="badge b-warn">${d.alert}</span>` : '0'}</td><td class="num">${fmtTime(d.last)}</td></tr>`).join('')}</tbody></table>`
+    : '<div class="empty">ยังไม่มีการบันทึกในวันนี้</div>';
+
+  // lists
+  const photo = id => (empMap[id] && empMap[id].samples && empMap[id].samples[0]) ? empMap[id].samples[0].thumb : BLANK;
+  $('#lateCount').textContent = late.length + ' คน';
+  $('#lateList').innerHTML = late.slice(0, 50).map(x => { const e = empMap[x.id] || {name: x.id, dept: ''};
+    return `<div class="row"><img src="${photo(x.id)}" alt=""><div class="t"><div><b>${esc(e.name)}</b> <span class="s">${esc(x.id)}</span></div><div class="s">${esc(e.dept)} · เข้า ${fmtTime(x.ts)}</div></div><span class="badge b-warn">สาย ${x.min} นาที</span></div>`;
+  }).join('') || '<div class="empty">ไม่มีผู้มาสาย</div>';
+  $('#absentCount').textContent = absent.length + ' คน';
+  $('#absentList').innerHTML = absent.slice(0, 60).map(e =>
+    `<div class="row"><img src="${photo(e.id)}" alt=""><div class="t"><div><b>${esc(e.name)}</b> <span class="s">${esc(e.id)}</span></div><div class="s">${esc(e.dept || 'ไม่ระบุแผนก')}</div></div></div>`).join('')
+    + (absent.length > 60 ? `<div class="empty">และอีก ${absent.length - 60} คน</div>` : '')
+    || '<div class="empty">พนักงานเข้าพื้นที่ครบทุกคน</div>';
+  $('#alertCount').textContent = alerts.length + ' รายการ';
+  $('#alertList').innerHTML = alerts.slice(0, 40).map(l =>
+    `<div class="row"><img src="${l.snapshot || BLANK}" alt=""><div class="t"><div><b>${esc(l.name)}</b> ${l.empId ? '<span class="s">' + esc(l.empId) + '</span>' : ''}</div><div class="s">${fmtTime(l.ts)} · ${esc(l.camera)}</div></div>${flagBadge(l.flag)}</div>`).join('')
+    || '<div class="empty">ไม่มีการแจ้งเตือน</div>';
+}
+
+/* ---------- settings ---------- */
+const S_FIELDS = {sThreshold:'threshold', sConfirm:'confirm', sMinFace:'minFace', sDetector:'detector', sInterval:'interval', sCooldown:'cooldown', sUnknownCooldown:'unknownCooldown', sSaveUnknown:'saveUnknown', sSound:'sound', sWorkStart:'workStart', sGrace:'grace'};
+function fillSettings() {
+  for (const [el, k] of Object.entries(S_FIELDS)) {
+    const v = settings[k]; $('#' + el).value = typeof v === 'boolean' ? (v ? '1' : '0') : v;
+  }
+}
+$('#saveSettings').onclick = async () => {
+  for (const [el, k] of Object.entries(S_FIELDS)) {
+    const raw = $('#' + el).value, def = DEFAULTS[k];
+    settings[k] = typeof def === 'boolean' ? raw === '1' : typeof def === 'number' ? (isNaN(+raw) || raw === '' ? def : +raw) : raw;
+  }
+  await DB.put('kv', settings, 'settings');
+  rebuildMatcher(); toast('บันทึกการตั้งค่าแล้ว', 'ok');
+};
+$('#backupBtn').onclick = async () => {
+  const data = {app:'cctv-access-monitor', version:1, exportedAt: new Date().toISOString(),
+    employees: await DB.all('employees'), logs: await DB.all('logs'), settings, presence};
+  download(JSON.stringify(data), `cctv-access-backup_${isoDate(Date.now())}.json`, 'application/json');
+};
+$('#restoreFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (data.app !== 'cctv-access-monitor') throw new Error('ไฟล์ไม่ถูกต้อง');
+    if (!confirm(`นำเข้าข้อมูลพนักงาน ${data.employees.length} คน และประวัติ ${data.logs.length} รายการ?\nข้อมูลปัจจุบันในเครื่องจะถูกแทนที่`)) return;
+    await DB.clear('employees'); await DB.clear('logs');
+    for (const emp of data.employees) await DB.put('employees', emp);
+    for (const l of data.logs) await DB.put('logs', l);
+    await DB.put('kv', data.settings || DEFAULTS, 'settings'); await DB.put('kv', data.presence || {}, 'presence');
+    location.reload();
+  } catch (err) { toast('นำเข้าไม่สำเร็จ: ' + err.message, 'danger'); }
+};
+$('#resetPresence').onclick = async () => {
+  if (!confirm('ตั้งสถานะพนักงานทุกคนเป็น “อยู่นอกพื้นที่”?')) return;
+  presence = {}; await DB.put('kv', presence, 'presence'); renderPresence(); renderEmployees();
+};
+$('#clearLogs').onclick = async () => {
+  if (!confirm('ลบประวัติเข้า-ออกทั้งหมดอย่างถาวร? (กู้คืนไม่ได้ ยกเว้นมีไฟล์สำรอง)')) return;
+  await DB.clear('logs'); todayLogs = []; renderFeed(); renderStats(); runHistory();
+};
+
+/* ---------- boot ---------- */
+(async function boot() {
+  try { await DB.open(); } catch (e) { toast('เปิดฐานข้อมูลในเบราว์เซอร์ไม่ได้: ' + e.message, 'danger'); return; }
+  settings = {...DEFAULTS, ...(await DB.get('kv', 'settings') || {})};
+  presence = await DB.get('kv', 'presence') || {};
+  employees = await DB.all('employees');
+  todayLogs = (await DB.range(today, today + 86400000 - 1)).reverse();
+  fillSettings(); renderFeed(); renderStats(); renderEmployees(); updateCamsEmpty();
+
+  const chip = $('#modelChip');
+  try {
+    if (!window.faceapi) throw new Error('โหลดไลบรารี face-api ไม่ได้ (ตรวจสอบอินเทอร์เน็ต)');
+    try { await faceapi.tf.setBackend('webgl'); } catch (e) {}
+    await faceapi.tf.ready();
+    await Promise.all([
+      faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
+      faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+      faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+      faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL),
+    ]);
+    modelsReady = true; chip.classList.add('ready');
+    rebuildMatcher(); renderPresence();
+  } catch (e) {
+    chip.classList.add('err'); $('#modelText').textContent = 'โหลดโมเดลไม่สำเร็จ';
+    toast(e.message || String(e), 'danger'); console.error(e);
+    empMap = Object.fromEntries(employees.map(x => [x.id, x])); renderPresence();
+  }
+
+  renderDashboard();
+  const saved = await DB.get('kv', 'cams') || [];
+  for (const c of saved) await startCam(c);
+  loop();
+})();
+</script>
+</body>
+</html>

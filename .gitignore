@@ -1,0 +1,5 @@
+# Employee face data and personal records - never commit
+cctv-access-backup_*.json
+access-log_*.csv
+attendance-summary_*.csv
+*.csv
