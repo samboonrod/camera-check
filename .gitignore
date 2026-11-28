@@ -3,3 +3,7 @@ cctv-access-backup_*.json
 access-log_*.csv
 attendance-summary_*.csv
 *.csv
+# data folder contents, in case it is created inside this folder
+logs/
+snapshots/
+employees.json
